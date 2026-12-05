@@ -54,7 +54,7 @@ jobs:
           # Align Java compilation with the Kotlin JVM 17 target.
           perl -0pi -e 's/android \{\n/android {\n    compileOptions {\n        sourceCompatibility = JavaVersion.VERSION_17\n        targetCompatibility = JavaVersion.VERSION_17\n    }\n/' "$PROJECT_DIR/app/build.gradle.kts"
           # Add AndroidX Core for ActivityCompat used by the app.
-          printf '\n\ndependencies {\\n    implementation("androidx.core:core-ktx:1.15.0")\\n}\\n' >> "$PROJECT_DIR/app/build.gradle.kts"
+          printf '%s\n' '' 'dependencies {' '    implementation("androidx.core:core-ktx:1.15.0")' '}' >> "$PROJECT_DIR/app/build.gradle.kts"
           find "$PROJECT_DIR/app/src/main" -type f | sort
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
