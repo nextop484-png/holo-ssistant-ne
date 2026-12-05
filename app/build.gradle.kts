@@ -7,11 +7,11 @@ android {
     namespace = "com.example.holoassistant"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.example.holoassistant"
+        applicationId = "com.example.holoassistant.next"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "0.6.5"
+        versionCode = 12
+        versionName = "0.6.6"
     }
     signingConfigs {
         create("stableDebug") {
