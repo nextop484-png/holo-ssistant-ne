@@ -50,6 +50,8 @@ jobs:
             exit 1
           fi
           echo "Using project: $PROJECT_DIR"
+          # LiteRT-LM 0.18.0 is compiled with Kotlin 2.4 metadata.
+          sed -i 's/id("org.jetbrains.kotlin.android") version "2.0.21"/id("org.jetbrains.kotlin.android") version "2.4.0"/' "$PROJECT_DIR/build.gradle.kts"
           # Overlay reviewed, version-controlled app sources onto the packaged build kit.
           cp app/build.gradle.kts "$PROJECT_DIR/app/build.gradle.kts"
           rsync -a app/src/main/ "$PROJECT_DIR/app/src/main/"
