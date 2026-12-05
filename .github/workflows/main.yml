@@ -50,6 +50,10 @@ jobs:
             exit 1
           fi
           echo "Using project: $PROJECT_DIR"
+          # Stable DEBUG-only key: makes consecutive APKs install as updates.
+          # This key is public and MUST NEVER be used for a production release.
+          base64 -d "$GITHUB_WORKSPACE/holo-debug.keystore.b64" > "$PROJECT_DIR/holo-debug.keystore"
+          test -s "$PROJECT_DIR/holo-debug.keystore"
           # LiteRT-LM 0.18.0 is compiled with Kotlin 2.4 metadata.
           sed -i 's/id("org.jetbrains.kotlin.android") version "2.0.21"/id("org.jetbrains.kotlin.android") version "2.4.0"/' "$PROJECT_DIR/build.gradle.kts"
           # Overlay reviewed, version-controlled app sources onto the packaged build kit.
