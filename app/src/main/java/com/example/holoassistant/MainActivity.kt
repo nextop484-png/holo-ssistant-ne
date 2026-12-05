@@ -80,6 +80,23 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 show("Голограмма запущена. Перетаскивай её за верхнюю панель, закрывай крестиком.")
             }
         }
+        handleWakeIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleWakeIntent(intent)
+    }
+
+    private fun handleWakeIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(WakeWordService.EXTRA_WAKE_DETECTED, false) == true) {
+            intent.removeExtra(WakeWordService.EXTRA_WAKE_DETECTED)
+            state.text = "● ХОЛО УСЛЫШАЛА ТЕБЯ"
+            window.decorView.postDelayed({
+                if (!isFinishing) listen()
+            }, 600)
+        }
     }
 
     private fun updateWakeButton(button: Button) {
