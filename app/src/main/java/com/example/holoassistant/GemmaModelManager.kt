@@ -7,6 +7,7 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.Locale
 
 object GemmaModelManager {
     const val MODEL_NAME = "gemma-4-E2B-it.litertlm"
