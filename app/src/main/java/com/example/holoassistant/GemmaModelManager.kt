@@ -41,16 +41,22 @@ object GemmaModelManager {
             val temp = File(context.filesDir, "$MODEL_NAME.partial")
             var connection: HttpURLConnection? = null
             try {
-                val available = StatFs(context.filesDir.absolutePath).availableBytes
-                val required = MODEL_BYTES_APPROX + 300_000_000L
-                if (available < required) {
-                    throw IllegalStateException("Недостаточно свободной памяти. Освободи не менее 2,9 ГБ и повтори загрузку.")
-                }
-
                 var existing = if (temp.isFile) temp.length() else 0L
                 if (existing >= MODEL_BYTES_APPROX || existing < 0L) {
                     temp.delete()
                     existing = 0L
+                }
+
+                // A resumed download needs space only for the remaining bytes,
+                // not another full copy of the already-downloaded model.
+                val available = StatFs(context.filesDir.absolutePath).availableBytes
+                val required = (MODEL_BYTES_APPROX - existing).coerceAtLeast(0L) + 300_000_000L
+                if (available < required) {
+                    val remainingGb = required / 1_000_000_000.0
+                    throw IllegalStateException(
+                        "Недостаточно свободной памяти для продолжения загрузки. " +
+                            "Освободи ещё примерно %.1f ГБ и повтори попытку.".format(Locale.US, remainingGb)
+                    )
                 }
 
                 connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
@@ -70,19 +76,28 @@ object GemmaModelManager {
                 // A server may ignore Range and return the complete file (200).
                 // In that case restart from byte zero rather than appending duplicate data.
                 val append = existing > 0L && code == HttpURLConnection.HTTP_PARTIAL
-                if (append) {
-                    val contentRange = connection.getHeaderField("Content-Range").orEmpty()
-                    val match = Regex("bytes (\\d+)-(\\d+)/(\\d+|\\*)").matchEntire(contentRange)
-                    val rangeStart = match?.groupValues?.get(1)?.toLongOrNull()
-                    if (rangeStart != existing) {
-                        throw IllegalStateException("Сервер прислал неверный диапазон продолжения ($contentRange). Частичная загрузка сохранена.")
-                    }
-                }
-
                 val total = if (append) {
                     val contentRange = connection.getHeaderField("Content-Range").orEmpty()
-                    Regex("bytes \\d+-\\d+/(\\d+)").matchEntire(contentRange)
-                        ?.groupValues?.get(1)?.toLongOrNull() ?: -1L
+                    val match = Regex("bytes (\\d+)-(\\d+)/(\\d+)").matchEntire(contentRange)
+                    val rangeStart = match?.groupValues?.get(1)?.toLongOrNull()
+                    val rangeEnd = match?.groupValues?.get(2)?.toLongOrNull()
+                    val completeLength = match?.groupValues?.get(3)?.toLongOrNull()
+                    if (rangeStart != existing || rangeEnd == null || completeLength == null ||
+                        rangeEnd < existing || completeLength <= rangeEnd
+                    ) {
+                        throw IllegalStateException(
+                            "Сервер прислал неверный диапазон продолжения ($contentRange). Частичная загрузка сохранена."
+                        )
+                    }
+                    val expectedRangeLength = rangeEnd - rangeStart + 1L
+                    if (connection.contentLengthLong > 0L &&
+                        connection.contentLengthLong != expectedRangeLength
+                    ) {
+                        throw IllegalStateException(
+                            "Размер продолжения не совпадает с Content-Range. Частичная загрузка сохранена."
+                        )
+                    }
+                    completeLength
                 } else {
                     connection.contentLengthLong
                 }
