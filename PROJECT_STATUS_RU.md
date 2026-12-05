@@ -96,3 +96,14 @@
 - #46: FAILURE — промежуточное форматирование исходника wake service.
 - #47: SUCCESS — исправление исходника wake service.
 - #48: SUCCESS — release 0.6.4, versionCode 10.
+
+## Проверка репозитория 2026-12-06
+- Проверен актуальный репозиторий `nextop484-png/holo-ssistant-ne`, ветка `main`.
+- Последний commit: `058611a5fcd7bd7bbbcdc6153cc954b4eb561131` — `fix: import locale for localized storage warning`.
+- GitHub Actions run #52 (ID `47576553087`) завершён со статусом SUCCESS; все шаги job `build` завершены успешно.
+- Проверены шаги CI: извлечение исходного ZIP, наложение версионируемых исходников, `assembleDebug`, проверка APK, создание source-kit и публикация обоих артефактов.
+- APK artifact: `HoloAssistant-debug-APK`, ID `15956004825`, размер 26 902 254 байта.
+- Source-kit artifact: `HoloAssistant-current-source-kit`, ID `15956526364`, размер 1 601 719 байт.
+- Оба артефакта на момент проверки доступны; срок хранения до 2026-12-19.
+- Важно: CI подтверждает компиляцию и наличие APK, но не проверяет установку, разрешения, работу микрофона, overlay или запуск Gemma на физическом устройстве.
+- Следующий этап — установка APK 0.6.5 (versionCode 11) и проверка на Android 16; затем исправление ошибок, подтверждённых на устройстве.
