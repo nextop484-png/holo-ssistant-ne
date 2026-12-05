@@ -10,8 +10,21 @@ android {
         applicationId = "com.example.holoassistant"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "0.6.4"
+        versionCode = 11
+        versionName = "0.6.5"
+    }
+    signingConfigs {
+        create("stableDebug") {
+            storeFile = rootProject.file("holo-debug.keystore")
+            storePassword = "HoloDebugOnly-2026"
+            keyAlias = "holo-debug"
+            keyPassword = "HoloDebugOnly-2026"
+        }
+    }
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("stableDebug")
+        }
     }
 }
 
