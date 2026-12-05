@@ -41,6 +41,26 @@ jobs:
           test -f "$PROJECT_DIR/app/src/main/res/raw/avatar.mp4"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
+      - name: Align Java and Kotlin JVM targets to 17
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_GRADLE="$PROJECT_DIR/app/build.gradle.kts"
+          test -f "$APP_GRADLE"
+          cat >> "$APP_GRADLE" <<'GRADLE'
+
+          // Enforce the same JVM target for Java and Kotlin compilation.
+          android {
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+          GRADLE
+
       - name: Fix Android XML hint attribute
         run: |
           sed -i 's/android:hintTextColor/android:textColorHint/g' "$PROJECT_DIR/app/src/main/res/layout/activity_main.xml"
