@@ -75,6 +75,16 @@ jobs:
           test -s "$APK"
           echo "APK built: $APK"
 
+      - name: Create complete source kit from the exact build inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE_KIT="$GITHUB_WORKSPACE/HoloAssistant-Android-phone-build-kit-current.zip"
+          (cd "$PROJECT_DIR" && zip -qr "$SOURCE_KIT" . -x "app/build/*" ".gradle/*")
+          test -s "$SOURCE_KIT"
+          echo "Current source kit created: $SOURCE_KIT"
+          unzip -l "$SOURCE_KIT" | grep -E 'GemmaModelManager.kt|GemmaRuntime.kt|WakeWordService.kt|MainActivity.kt'
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
@@ -83,10 +93,10 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload original source kit for full implementation review
+      - name: Upload complete current source kit
         uses: actions/upload-artifact@v4
         with:
-          name: HoloAssistant-source-kit
-          path: HoloAssistant-Android-phone-build-kit.zip
+          name: HoloAssistant-current-source-kit
+          path: HoloAssistant-Android-phone-build-kit-current.zip
           if-no-files-found: error
           retention-days: 14
