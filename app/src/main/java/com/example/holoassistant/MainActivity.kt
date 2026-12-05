@@ -311,27 +311,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     conversationStore.addMessage("assistant", reply)
                     runOnUiThread { show(reply); tts.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "holo_reply") }
                 } catch (e: Exception) {
-                    runOnUiThread { show("Не удалось связаться с ИИ-сервером. Проверь интернет и адрес сервера.") }
+                    runOnUiThread {
+                        if (gemmaRuntime?.ready == true) {
+                            state.text = "● ЛОКАЛЬНЫЙ РЕЖИМ"
+                            answer.text = "Облачный ИИ недоступен. Переключаюсь на Gemma…"
+                            respondLocally(message)
+                        } else {
+                            show("Не удалось связаться с ИИ-сервером. Проверь интернет и адрес сервера.")
+                        }
+                    }
                 }
             }.start()
             return
         }
 
         if (gemmaRuntime?.ready == true) {
-            answer.text = "Холо думает локально…"
-            gemmaRuntime?.send(
-                message,
-                onUpdate = { partial -> answer.text = partial },
-                onComplete = { result ->
-                    result.onSuccess { reply ->
-                        conversationStore.addMessage("assistant", reply)
-                        show(reply)
-                        tts.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "holo_local_reply")
-                    }.onFailure {
-                        show("Ошибка локальной Gemma: ${it.message ?: "не удалось получить ответ"}")
-                    }
-                }
-            )
+            respondLocally(message)
             return
         }
 
@@ -345,6 +340,29 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         conversationStore.addMessage("assistant", reply)
         show(reply)
         tts.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "holo_reply")
+    }
+
+    private fun respondLocally(message: String) {
+        val runtime = gemmaRuntime
+        if (runtime?.ready != true) {
+            show("Локальная Gemma ещё не загружена.")
+            return
+        }
+        answer.text = "Холо думает локально…"
+        runtime.send(
+            message,
+            onUpdate = { partial -> answer.text = partial },
+            onComplete = { result ->
+                result.onSuccess { reply ->
+                    conversationStore.addMessage("assistant", reply)
+                    state.text = "● ЛОКАЛЬНАЯ GEMMA"
+                    show(reply)
+                    tts.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "holo_local_reply")
+                }.onFailure {
+                    show("Ошибка локальной Gemma: ${it.message ?: "не удалось получить ответ"}")
+                }
+            }
+        )
     }
 
     private fun show(text: String) { answer.text = text }
