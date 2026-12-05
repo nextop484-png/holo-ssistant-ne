@@ -1,8 +1,10 @@
 name: Build Holo Assistant APK
 
 on:
-  push:
   workflow_dispatch:
+  push:
+    paths:
+      - "HoloAssistant-Android-phone-build-kit.zip"
 
 permissions:
   contents: read
