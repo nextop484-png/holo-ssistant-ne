@@ -49,6 +49,9 @@ jobs:
             exit 1
           fi
           echo "Using project: $PROJECT_DIR"
+          # Overlay reviewed, version-controlled app sources onto the packaged build kit.
+          cp app/build.gradle.kts "$PROJECT_DIR/app/build.gradle.kts"
+          rsync -a app/src/main/ "$PROJECT_DIR/app/src/main/"
           # Fix the invalid Android XML attribute present in the bundled source archive.
           find "$PROJECT_DIR/app/src/main" -type f -name "*.xml" -print0 | xargs -0 -r sed -i "s/android:hintTextColor=/android:textColorHint=/g"
           # Align Java compilation with the Kotlin JVM 17 target.
