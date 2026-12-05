@@ -14,6 +14,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
+import android.text.InputType
 import android.widget.VideoView
 import android.net.Uri
 import android.provider.Settings
@@ -32,8 +33,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var conversationStore: ConversationStore
     private var speech: SpeechRecognizer? = null
 
-    // Set only to your own HTTPS backend. Never embed provider secrets in an APK.
-    private val aiEndpoint = ""
+    // Configure your own HTTPS backend in the app settings.
+    // Never put an AI-provider secret key inside an Android APK.
+    private val aiEndpoint: String
+        get() = getSharedPreferences("holo_settings", MODE_PRIVATE).getString("ai_endpoint", "") ?: ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,6 +63,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         findViewById<Button>(R.id.micButton).setOnClickListener { listen() }
         findViewById<Button>(R.id.historyButton).setOnClickListener { showHistory() }
+        findViewById<Button>(R.id.settingsButton).setOnClickListener { showConnectionSettings() }
         findViewById<Button>(R.id.overlayButton).setOnClickListener {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
@@ -105,6 +109,41 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             putExtra(RecognizerIntent.EXTRA_PROMPT, "Скажи что-нибудь")
         }
         speech?.startListening(intent)
+    }
+
+    private fun showConnectionSettings() {
+        val field = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            singleLine = true
+            hint = "https://your-server.example/chat"
+            setText(aiEndpoint)
+            setSelection(text.length)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Подключение облачного ИИ")
+            .setMessage("Укажи HTTPS-адрес своего backend. Секретные API-ключи нельзя хранить в приложении. Если оставить поле пустым, Холо будет работать в автономном демонстрационном режиме.")
+            .setView(field)
+            .setNegativeButton("Отмена", null)
+            .setNeutralButton("Отключить") { _, _ ->
+                getSharedPreferences("holo_settings", MODE_PRIVATE).edit().remove("ai_endpoint").apply()
+                show("Облачный ИИ отключён. Используется автономный режим.")
+            }
+            .setPositiveButton("Сохранить") { _, _ ->
+                val value = field.text.toString().trim()
+                if (value.isEmpty()) {
+                    getSharedPreferences("holo_settings", MODE_PRIVATE).edit().remove("ai_endpoint").apply()
+                    show("Адрес удалён. Используется автономный режим.")
+                } else {
+                    val parsed = runCatching { URL(value) }.getOrNull()
+                    if (parsed?.protocol != "https" || parsed.host.isNullOrBlank()) {
+                        show("Нужен корректный HTTPS-адрес. Обычный HTTP не поддерживается.")
+                    } else {
+                        getSharedPreferences("holo_settings", MODE_PRIVATE).edit().putString("ai_endpoint", value).apply()
+                        show("Адрес облачного ИИ сохранён. Следующее сообщение будет отправлено на сервер.")
+                    }
+                }
+            }
+            .show()
     }
 
     private fun showHistory() {
@@ -162,7 +201,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             listOf("привет", "здравствуй", "добрый день").any { m.contains(it) } -> "Привет! Я рядом. О чём поговорим?"
             m.contains("как дела") -> "У меня всё хорошо! Рада тебя слышать. А у тебя как?"
             m.contains("как тебя зовут") -> "Можешь звать меня Холо."
-            else -> "Я услышала: $message. Сейчас включён автономный демонстрационный режим. Чтобы отвечать свободно на любые вопросы, подключи HTTPS ИИ-сервер и укажи его адрес в MainActivity.kt."
+            else -> "Я услышала: $message. Сейчас включён автономный демонстрационный режим. Чтобы отвечать свободно на любые вопросы, подключи HTTPS ИИ-сервер в настройках приложения."
         }
         conversationStore.addMessage("assistant", reply)
         show(reply)
