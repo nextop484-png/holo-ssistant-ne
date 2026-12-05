@@ -1,0 +1,22 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical" android:gravity="center_horizontal"
+    android:padding="18dp" android:background="#050B18"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <TextView android:text="HOLO  ·  PERSONAL AI" android:textColor="#78EFFF" android:textStyle="bold" android:textSize="13sp" android:letterSpacing="0.16"
+        android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="12dp" />
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="18dp" android:layout_marginBottom="12dp">
+        <VideoView android:id="@+id/avatarVideo" android:layout_width="match_parent" android:layout_height="match_parent" />
+        <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#1825DFFF" />
+        <TextView android:id="@+id/stateLabel" android:text="● ГОТОВА К ОБЩЕНИЮ" android:textColor="#9AF5FF" android:textSize="12sp" android:background="#AA061322" android:padding="10dp"
+            android:layout_gravity="bottom|center_horizontal" android:layout_marginBottom="10dp" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+    </FrameLayout>
+    <TextView android:id="@+id/answerText" android:text="Привет! Я твой голографический помощник. Нажми на микрофон и поговори со мной." android:textColor="#E5F7FF" android:textSize="16sp" android:gravity="center" android:padding="12dp"
+        android:layout_width="match_parent" android:layout_height="wrap_content" />
+    <LinearLayout android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
+        <EditText android:id="@+id/messageInput" android:hint="Напиши сообщение…" android:textColor="#FFFFFF" android:hintTextColor="#91A6B8" android:singleLine="true" android:backgroundTint="#58E7FF" android:layout_weight="1" android:layout_width="0dp" android:layout_height="52dp" />
+        <Button android:id="@+id/sendButton" android:text="➤" android:layout_width="58dp" android:layout_height="52dp" />
+    </LinearLayout>
+    <Button android:id="@+id/micButton" android:text="🎙  ГОВОРИТЬ" android:textAllCaps="false" android:layout_width="match_parent" android:layout_height="58dp" android:layout_marginTop="10dp" />
+    <Button android:id="@+id/historyButton" android:text="▤  ИСТОРИЯ РАЗГОВОРОВ" android:textAllCaps="false" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="6dp" />
+    <Button android:id="@+id/overlayButton" android:text="✦ ПОКАЗЫВАТЬ ПОВЕРХ ПРИЛОЖЕНИЙ" android:textAllCaps="false" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="6dp" android:layout_marginBottom="8dp" />
+</LinearLayout>
