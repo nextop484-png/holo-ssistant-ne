@@ -40,6 +40,11 @@ jobs:
           fi
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          
+      - name: Fix Android XML attribute
+        run: |
+          find extracted -type f -path '*/app/src/main/res/layout/activity_main.xml' -exec sed -i 's/android:hintTextColor/android:textColorHint/g' {} +
+          
 
       - name: Build Android APK
         run: gradle -p "$PROJECT_DIR" assembleDebug
