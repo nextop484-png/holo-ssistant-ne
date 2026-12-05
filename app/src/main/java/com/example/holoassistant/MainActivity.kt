@@ -2,6 +2,7 @@ package com.example.holoassistant
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -28,10 +29,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var state: TextView
     private lateinit var input: EditText
     private lateinit var tts: TextToSpeech
+    private lateinit var conversationStore: ConversationStore
     private var speech: SpeechRecognizer? = null
 
-    // Set this to your own HTTPS backend URL after deploying the backend.
-    // Never put an AI-provider secret key inside an Android APK.
+    // Set only to your own HTTPS backend. Never embed provider secrets in an APK.
     private val aiEndpoint = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -42,6 +43,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         state = findViewById(R.id.stateLabel)
         input = findViewById(R.id.messageInput)
         tts = TextToSpeech(this, this)
+        conversationStore = ConversationStore(this)
 
         val videoUri = Uri.parse("android.resource://$packageName/${R.raw.avatar}")
         video.setVideoURI(videoUri)
@@ -57,6 +59,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             if (msg.isNotEmpty()) { input.setText(""); respond(msg) }
         }
         findViewById<Button>(R.id.micButton).setOnClickListener { listen() }
+        findViewById<Button>(R.id.historyButton).setOnClickListener { showHistory() }
         findViewById<Button>(R.id.overlayButton).setOnClickListener {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
@@ -104,7 +107,29 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         speech?.startListening(intent)
     }
 
+    private fun showHistory() {
+        val messages = conversationStore.getRecentMessages()
+        val content = if (messages.isEmpty()) "История пока пуста." else messages.joinToString("\n\n")
+        AlertDialog.Builder(this)
+            .setTitle("История разговоров")
+            .setMessage(content)
+            .setPositiveButton("Закрыть", null)
+            .setNeutralButton("Очистить историю") { _, _ ->
+                AlertDialog.Builder(this)
+                    .setTitle("Очистить историю?")
+                    .setMessage("Все сохранённые на этом телефоне сообщения будут удалены.")
+                    .setNegativeButton("Отмена", null)
+                    .setPositiveButton("Очистить") { _, _ ->
+                        conversationStore.clearHistory()
+                        show("История разговоров очищена.")
+                    }
+                    .show()
+            }
+            .show()
+    }
+
     private fun respond(message: String) {
+        conversationStore.addMessage("user", message)
         if (aiEndpoint.isNotBlank()) {
             answer.text = "Думаю…"
             Thread {
@@ -123,6 +148,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     val body = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
                     connection.disconnect()
                     val reply = JSONObject(body).optString("reply", "Сервер не вернул поле reply.")
+                    conversationStore.addMessage("assistant", reply)
                     runOnUiThread { show(reply); tts.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "holo_reply") }
                 } catch (e: Exception) {
                     runOnUiThread { show("Не удалось связаться с ИИ-сервером. Проверь интернет и адрес сервера.") }
@@ -131,7 +157,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
 
-        // Offline demo mode. Full generative AI requires the HTTPS backend described in README.
         val m = message.lowercase(Locale("ru", "RU"))
         val reply = when {
             listOf("привет", "здравствуй", "добрый день").any { m.contains(it) } -> "Привет! Я рядом. О чём поговорим?"
@@ -139,6 +164,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             m.contains("как тебя зовут") -> "Можешь звать меня Холо."
             else -> "Я услышала: $message. Сейчас включён автономный демонстрационный режим. Чтобы отвечать свободно на любые вопросы, подключи HTTPS ИИ-сервер и укажи его адрес в MainActivity.kt."
         }
+        conversationStore.addMessage("assistant", reply)
         show(reply)
         tts.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "holo_reply")
     }
@@ -148,6 +174,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onDestroy() {
         speech?.destroy()
         tts.stop(); tts.shutdown()
+        if (::conversationStore.isInitialized) conversationStore.close()
         super.onDestroy()
     }
 }
