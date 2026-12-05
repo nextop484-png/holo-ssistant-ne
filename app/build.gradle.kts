@@ -10,7 +10,11 @@ android {
         applicationId = "com.example.holoassistant"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.5"
+        versionCode = 6
+        versionName = "0.6"
     }
+}
+
+dependencies {
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.18.0")
 }
