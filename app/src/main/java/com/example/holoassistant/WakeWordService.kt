@@ -23,6 +23,7 @@ class WakeWordService : Service() {
     companion object {
         const val ACTION_START = "com.example.holoassistant.WAKE_START"
         const val ACTION_STOP = "com.example.holoassistant.WAKE_STOP"
+        const val EXTRA_WAKE_DETECTED = "com.example.holoassistant.WAKE_DETECTED"
         private const val CHANNEL_ID = "holo_wake_word"
         private const val FOREGROUND_ID = 4201
         private const val WAKE_ID = 4202
@@ -65,9 +66,14 @@ class WakeWordService : Service() {
     }
 
     private fun buildNotification(message: String): Notification {
-        val launch = packageManager.getLaunchIntentForPackage(packageName)
+        val launch = packageManager.getLaunchIntentForPackage(packageName)?.apply {
+            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            if (message.startsWith("Я услышала тебя")) {
+                putExtra(EXTRA_WAKE_DETECTED, true)
+            }
+        }
         val pending = launch?.let {
-            PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_UPDATE_CURRENT or
+            PendingIntent.getActivity(this, WAKE_ID, it, PendingIntent.FLAG_UPDATE_CURRENT or
                 (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0))
         }
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL_ID)
