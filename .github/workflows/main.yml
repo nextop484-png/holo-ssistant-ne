@@ -60,6 +60,12 @@ jobs:
               }
           }
           GRADLE
+          cat >> "$APP_GRADLE" <<'GRADLE'
+
+          dependencies {
+              implementation("androidx.core:core-ktx:1.15.0")
+          }
+          GRADLE
 
       - name: Fix Android XML hint attribute
         run: |
