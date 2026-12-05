@@ -1,4 +1,4 @@
-name: Build HoloAssistant APK
+name: Build Holo Assistant APK
 
 on:
   push:
@@ -25,7 +25,7 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract the complete phone build kit
+      - name: Extract Holo Assistant 2.4.1 source
         shell: bash
         run: |
           set -euo pipefail
@@ -33,51 +33,26 @@ jobs:
           test -f "$ZIP"
           mkdir -p extracted
           unzip -q "$ZIP" -d extracted
-          PROJECT_DIR="extracted/HoloAssistant-final"
+          PROJECT_DIR="extracted/Holo-Assistant-Next"
           test -f "$PROJECT_DIR/settings.gradle.kts"
+          test -f "$PROJECT_DIR/build.gradle.kts"
+          test -f "$PROJECT_DIR/app/build.gradle.kts"
           test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
           test -f "$PROJECT_DIR/app/src/main/java/com/example/holoassistant/MainActivity.kt"
           test -f "$PROJECT_DIR/app/src/main/java/com/example/holoassistant/HoloOverlayService.kt"
-          test -f "$PROJECT_DIR/app/src/main/res/raw/avatar.mp4"
+          test -f "$PROJECT_DIR/app/src/main/java/com/example/holoassistant/SegmentedVideoProcessor.kt"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
-      - name: Align Java and Kotlin JVM targets to 17
-        shell: bash
-        run: |
-          set -euo pipefail
-          APP_GRADLE="$PROJECT_DIR/app/build.gradle.kts"
-          test -f "$APP_GRADLE"
-          cat >> "$APP_GRADLE" <<'GRADLE'
-
-          // Enforce the same JVM target for Java and Kotlin compilation.
-          android {
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-              kotlinOptions {
-                  jvmTarget = "17"
-              }
-          }
-          GRADLE
-          cat >> "$APP_GRADLE" <<'GRADLE'
-
-          dependencies {
-              implementation("androidx.core:core-ktx:1.15.0")
-          }
-          GRADLE
-
-      - name: Fix Android XML hint attribute
-        run: |
-          sed -i 's/android:hintTextColor/android:textColorHint/g' "$PROJECT_DIR/app/src/main/res/layout/activity_main.xml"
 
       - name: Build debug APK
         run: gradle -p "$PROJECT_DIR" --no-daemon clean assembleDebug
 
+      - name: Verify APK exists
+        run: test -s "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: HoloAssistant-APK
-          path: extracted/HoloAssistant-final/app/build/outputs/apk/debug/*.apk
+          name: HoloAssistant-2.4.1-APK
+          path: extracted/Holo-Assistant-Next/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
