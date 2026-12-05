@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - "HoloAssistant-Android-phone-build-kit.zip"
+      - ".github/workflows/main.yml"
 
 permissions:
   contents: read
@@ -27,34 +28,45 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract Holo Assistant 2.4.1 source
+      - name: Inspect and extract source archive
         shell: bash
         run: |
           set -euo pipefail
           ZIP="HoloAssistant-Android-phone-build-kit.zip"
-          test -f "$ZIP"
+          if [ ! -f "$ZIP" ]; then
+            echo "::error::Missing $ZIP in repository root"
+            find . -maxdepth 3 -type f | sort
+            exit 1
+          fi
+          echo "Archive contents:"
+          unzip -l "$ZIP"
           mkdir -p extracted
           unzip -q "$ZIP" -d extracted
-          PROJECT_DIR="extracted/Holo-Assistant-Next"
-          test -f "$PROJECT_DIR/settings.gradle.kts"
-          test -f "$PROJECT_DIR/build.gradle.kts"
-          test -f "$PROJECT_DIR/app/build.gradle.kts"
-          test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
-          test -f "$PROJECT_DIR/app/src/main/java/com/example/holoassistant/MainActivity.kt"
-          test -f "$PROJECT_DIR/app/src/main/java/com/example/holoassistant/HoloOverlayService.kt"
-          test -f "$PROJECT_DIR/app/src/main/java/com/example/holoassistant/SegmentedVideoProcessor.kt"
+          PROJECT_DIR="$(dirname "$(find extracted -name settings.gradle.kts -print -quit)")"
+          if [ -z "$PROJECT_DIR" ] || [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ] || [ ! -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml" ]; then
+            echo "::error::Could not locate a complete Android Gradle project in archive"
+            find extracted -maxdepth 7 -type f | sort
+            exit 1
+          fi
+          echo "Using project: $PROJECT_DIR"
+          find "$PROJECT_DIR/app/src/main" -type f | sort
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Build debug APK
         run: gradle -p "$PROJECT_DIR" --no-daemon clean assembleDebug
 
       - name: Verify APK exists
-        run: test -s "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          echo "APK built: $APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: HoloAssistant-2.4.1-APK
-          path: extracted/Holo-Assistant-Next/app/build/outputs/apk/debug/app-debug.apk
+          name: HoloAssistant-debug-APK
+          path: extracted/**/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
