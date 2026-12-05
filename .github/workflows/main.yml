@@ -51,6 +51,8 @@ jobs:
           echo "Using project: $PROJECT_DIR"
           # Fix the invalid Android XML attribute present in the bundled source archive.
           find "$PROJECT_DIR/app/src/main" -type f -name "*.xml" -print0 | xargs -0 -r sed -i "s/android:hintTextColor=/android:textColorHint=/g"
+          # Align Java compilation with the Kotlin JVM 17 target.
+          python3 -c 'import pathlib,sys; p=pathlib.Path(sys.argv[1]); s=p.read_text(); s=s if "sourceCompatibility = JavaVersion.VERSION_17" in s else s.replace("android {", "android {\\n    compileOptions {\\n        sourceCompatibility = JavaVersion.VERSION_17\\n        targetCompatibility = JavaVersion.VERSION_17\\n    }", 1); p.write_text(s)' "$PROJECT_DIR/app/build.gradle.kts"
           find "$PROJECT_DIR/app/src/main" -type f | sort
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
