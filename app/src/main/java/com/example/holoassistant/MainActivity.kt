@@ -63,6 +63,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         findViewById<Button>(R.id.micButton).setOnClickListener { listen() }
         findViewById<Button>(R.id.historyButton).setOnClickListener { showHistory() }
+        val wakeButton = findViewById<Button>(R.id.wakeWordButton)
+        updateWakeButton(wakeButton)
+        wakeButton.setOnClickListener { toggleWakeWord(wakeButton) }
         findViewById<Button>(R.id.settingsButton).setOnClickListener { showConnectionSettings() }
         findViewById<Button>(R.id.overlayButton).setOnClickListener {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
@@ -72,6 +75,44 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 startService(Intent(this, HoloOverlayService::class.java))
                 show("Голограмма запущена. Перетаскивай её за верхнюю панель, закрывай крестиком.")
             }
+        }
+    }
+
+    private fun updateWakeButton(button: Button) {
+        val enabled = getSharedPreferences("holo_settings", MODE_PRIVATE).getBoolean("wake_word_enabled", false)
+        button.text = if (enabled) "■ ВЫКЛЮЧИТЬ «ХОЛО, ПРОСНИСЬ!»" else "◉ ВКЛЮЧИТЬ «ХОЛО, ПРОСНИСЬ!»"
+    }
+
+    private fun toggleWakeWord(button: Button) {
+        val prefs = getSharedPreferences("holo_settings", MODE_PRIVATE)
+        if (prefs.getBoolean("wake_word_enabled", false)) {
+            stopService(Intent(this, WakeWordService::class.java))
+            prefs.edit().putBoolean("wake_word_enabled", false).apply()
+            updateWakeButton(button)
+            show("Голосовое пробуждение выключено.")
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 42)
+            return
+        }
+        startWakeWordService(button)
+    }
+
+    private fun startWakeWordService(button: Button) {
+        val intent = Intent(this, WakeWordService::class.java).apply { action = WakeWordService.ACTION_START }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
+        getSharedPreferences("holo_settings", MODE_PRIVATE).edit().putBoolean("wake_word_enabled", true).apply()
+        updateWakeButton(button)
+        show("Холо ожидает фразу «Холо, проснись!». Для отключения нажми кнопку ещё раз.")
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 42 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            startWakeWordService(findViewById(R.id.wakeWordButton))
+        } else if (requestCode == 42) {
+            show("Для голосового пробуждения нужно разрешить доступ к микрофону.")
         }
     }
 
