@@ -1,16 +1,17 @@
-
 name: Build HoloAssistant APK
 
 on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Download project
+      - name: Checkout project
         uses: actions/checkout@v4
 
       - name: Set up Java 17
@@ -24,34 +25,33 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract project ZIP
+      - name: Extract the complete phone build kit
+        shell: bash
         run: |
-          mkdir extracted
-          ZIP=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
-          if [ -z "$ZIP" ]; then
-            echo "ZIP file not found"
-            exit 1
-          fi
+          set -euo pipefail
+          ZIP="HoloAssistant-Android-phone-build-kit.zip"
+          test -f "$ZIP"
+          mkdir -p extracted
           unzip -q "$ZIP" -d extracted
-          SETTINGS=$(find extracted -type f \( -name settings.gradle.kts -o -name settings.gradle \) -print -quit)
-          if [ -z "$SETTINGS" ]; then
-            echo "Android project not found"
-            exit 1
-          fi
-          PROJECT_DIR=$(dirname "$SETTINGS")
+          PROJECT_DIR="extracted/HoloAssistant-final"
+          test -f "$PROJECT_DIR/settings.gradle.kts"
+          test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+          test -f "$PROJECT_DIR/app/src/main/java/com/example/holoassistant/MainActivity.kt"
+          test -f "$PROJECT_DIR/app/src/main/java/com/example/holoassistant/HoloOverlayService.kt"
+          test -f "$PROJECT_DIR/app/src/main/res/raw/avatar.mp4"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          
-      - name: Fix Android XML attribute
-        run: |
-          find extracted -type f -path '*/app/src/main/res/layout/activity_main.xml' -exec sed -i 's/android:hintTextColor/android:textColorHint/g' {} +
-          
 
-      - name: Build Android APK
-        run: gradle -p "$PROJECT_DIR" assembleDebug
+      - name: Fix Android XML hint attribute
+        run: |
+          sed -i 's/android:hintTextColor/android:textColorHint/g' "$PROJECT_DIR/app/src/main/res/layout/activity_main.xml"
+
+      - name: Build debug APK
+        run: gradle -p "$PROJECT_DIR" --no-daemon clean assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: HoloAssistant-APK
-          path: '**/build/outputs/apk/debug/*.apk'
+          path: extracted/HoloAssistant-final/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          retention-days: 14
