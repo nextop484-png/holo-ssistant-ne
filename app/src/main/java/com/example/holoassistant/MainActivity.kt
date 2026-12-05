@@ -12,6 +12,8 @@ import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.view.View
 import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.EditText
 import android.widget.TextView
 import android.text.InputType
@@ -32,6 +34,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var tts: TextToSpeech
     private lateinit var conversationStore: ConversationStore
     private var speech: SpeechRecognizer? = null
+    private var gemmaRuntime: GemmaRuntime? = null
 
     // Configure your own HTTPS backend in the app settings.
     // Never put an AI-provider secret key inside an Android APK.
@@ -67,6 +70,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         updateWakeButton(wakeButton)
         wakeButton.setOnClickListener { toggleWakeWord(wakeButton) }
         findViewById<Button>(R.id.settingsButton).setOnClickListener { showConnectionSettings() }
+        findViewById<Button>(R.id.gemmaButton).setOnClickListener { manageGemma() }
         findViewById<Button>(R.id.overlayButton).setOnClickListener {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
@@ -150,6 +154,82 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             putExtra(RecognizerIntent.EXTRA_PROMPT, "Скажи что-нибудь")
         }
         speech?.startListening(intent)
+    }
+
+    private fun manageGemma() {
+        if (GemmaModelManager.isInstalled(this)) {
+            loadLocalGemma()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Локальная Gemma 4 E2B")
+            .setMessage("Модель занимает около 2,6 ГБ. Для загрузки нужно стабильное подключение и примерно 2,9 ГБ свободной памяти. После загрузки файл будет проверен по SHA-256 и останется на телефоне. Продолжить?")
+            .setNegativeButton("Позже", null)
+            .setPositiveButton("Загрузить") { _, _ -> downloadGemma() }
+            .show()
+    }
+
+    private fun downloadGemma() {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 24, 48, 12)
+        }
+        val label = TextView(this).apply { text = "Подготовка загрузки…"; setTextColor(0xFFFFFFFF.toInt()) }
+        val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100 }
+        panel.addView(label)
+        panel.addView(progress)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Загрузка Gemma — 2,6 ГБ")
+            .setView(panel)
+            .setCancelable(false)
+            .setNegativeButton("Скрыть", null)
+            .create()
+        dialog.show()
+        GemmaModelManager.download(
+            this,
+            onProgress = { value ->
+                runOnUiThread {
+                    if (!isFinishing) {
+                        progress.progress = value
+                        label.text = if (value >= 100) "Проверяю контрольную сумму…" else "Загружено: $value%"
+                    }
+                }
+            },
+            onComplete = { result ->
+                runOnUiThread {
+                    if (!isFinishing) {
+                        dialog.dismiss()
+                        result.onSuccess {
+                            AlertDialog.Builder(this)
+                                .setTitle("Gemma загружена")
+                                .setMessage("Файл модели проверен и сохранён в памяти приложения. Сейчас загружу модель для работы.")
+                                .setPositiveButton("Продолжить") { _, _ -> loadLocalGemma() }
+                                .show()
+                        }.onFailure {
+                            show("Не удалось загрузить Gemma: ${it.message ?: "неизвестная ошибка"}")
+                        }
+                    }
+                }
+            }
+        )
+    }
+
+    private fun loadLocalGemma() {
+        if (!GemmaModelManager.isInstalled(this)) {
+            show("Модель Gemma ещё не загружена или не прошла проверку.")
+            return
+        }
+        answer.text = "Загружаю Gemma в память телефона… Первый запуск может занять некоторое время."
+        val runtime = gemmaRuntime ?: GemmaRuntime(this).also { gemmaRuntime = it }
+        runtime.load(GemmaModelManager.modelFile(this)) { result ->
+            result.onSuccess {
+                state.text = "● ЛОКАЛЬНАЯ GEMMA ГОТОВА"
+                show("Локальная Gemma готова. Теперь можно общаться без отправки сообщений в облако.")
+            }.onFailure {
+                state.text = "● GEMMA НЕ ЗАГРУЖЕНА"
+                show("Не удалось запустить Gemma: ${it.message ?: "проверь свободную память и совместимость телефона"}")
+            }
+        }
     }
 
     private fun showConnectionSettings() {
@@ -237,6 +317,24 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
 
+        if (gemmaRuntime?.ready == true) {
+            answer.text = "Холо думает локально…"
+            gemmaRuntime?.send(
+                message,
+                onUpdate = { partial -> answer.text = partial },
+                onComplete = { result ->
+                    result.onSuccess { reply ->
+                        conversationStore.addMessage("assistant", reply)
+                        show(reply)
+                        tts.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "holo_local_reply")
+                    }.onFailure {
+                        show("Ошибка локальной Gemma: ${it.message ?: "не удалось получить ответ"}")
+                    }
+                }
+            )
+            return
+        }
+
         val m = message.lowercase(Locale("ru", "RU"))
         val reply = when {
             listOf("привет", "здравствуй", "добрый день").any { m.contains(it) } -> "Привет! Я рядом. О чём поговорим?"
@@ -253,6 +351,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onDestroy() {
         speech?.destroy()
+        gemmaRuntime?.close()
         tts.stop(); tts.shutdown()
         if (::conversationStore.isInitialized) conversationStore.close()
         super.onDestroy()
