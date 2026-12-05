@@ -54,7 +54,8 @@ class WakeWordService : Service() {
         }
         stopped = false
         startRecognition()
-        // Microphone listening must only resume after a fresh user action.\n        return START_NOT_STICKY
+        // Microphone listening must only resume after a fresh user action.
+        return START_NOT_STICKY
     }
 
     private fun createChannel() {
