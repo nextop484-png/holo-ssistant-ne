@@ -4,11 +4,11 @@
 ## Репозиторий и последняя сборка
 - Репозиторий: https://github.com/nextop484-png/holo-ssistant-ne
 - Основная ветка: main.
-- Рабочая ветка с последними изменениями: feature/holo-roaming-avatar-0.6.7.
-- Последний commit: 32393bd8de2d42baed81fd99e21c5fde0fd015e4.
-- GitHub Actions #56 завершён со статусом SUCCESS: https://github.com/nextop484-png/holo-ssistant-ne/actions/runs/47660961686.
-- APK artifact ID: 15992124428; SHA-256 APK: da672d89e4bef952f2ac71e734f5d8b8379668a54b938ce9b7e973f9b656b991.
-- Source-kit artifact ID: 15993065074.
+- Последний commit основной ветки: f924f52707675d1c2a650a84138244cb6f9d88e6.
+- Pull request #1 с изменениями плавающего аватара объединён в main.
+- GitHub Actions #57 завершён со статусом SUCCESS: https://github.com/nextop484-png/holo-ssistant-ne/actions/runs/47661173625.
+- APK artifact ID: 15992601531; SHA-256 APK: da672d89e4bef952f2ac71e734f5d8b8379668a54b938ce9b7e973f9b656b991.
+- Source-kit artifact ID: 15992224549.
 - Артефакты доступны до 2026-12-20.
 - APK содержит Android DEX и LiteRT-LM native libs для arm64-v8a и x86_64.
 - Проверка APK подтвердила только один видео-ресурс: res/raw/avatar.mp4 (1 516 201 байт).
@@ -42,5 +42,5 @@
 - После интеграции всех исходников собрать APK и проверить на физическом Android 16 устройстве.
 
 ## Последняя проверка
-- Actions #56: SUCCESS — commit 32393bd8de2d42baed81fd99e21c5fde0fd015e4.
-- Build artifacts: APK 15992124428, source-kit 15993065074.
+- Actions #57: SUCCESS — commit f924f52707675d1c2a650a84138244cb6f9d88e6.
+- Build artifacts: APK 15992601531, source-kit 15992224549.
