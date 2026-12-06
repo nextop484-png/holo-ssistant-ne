@@ -6,7 +6,6 @@
         android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="12dp" />
     <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="18dp" android:layout_marginBottom="12dp">
         <VideoView android:id="@+id/avatarVideo" android:layout_width="match_parent" android:layout_height="match_parent" />
-        <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#1825DFFF" />
         <TextView android:id="@+id/stateLabel" android:text="● ГОТОВА К ОБЩЕНИЮ" android:textColor="#9AF5FF" android:textSize="12sp" android:background="#AA061322" android:padding="10dp"
             android:layout_gravity="bottom|center_horizontal" android:layout_marginBottom="10dp" android:layout_width="wrap_content" android:layout_height="wrap_content" />
     </FrameLayout>
