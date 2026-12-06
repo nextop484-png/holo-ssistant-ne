@@ -51,14 +51,25 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         tts = TextToSpeech(this, this)
         conversationStore = ConversationStore(this)
 
-        val videoUri = Uri.parse("android.resource://$packageName/${R.raw.avatar}")
-        video.setVideoURI(videoUri)
+        val previewClips = R.raw::class.java.fields
+            .filter { it.name.matches(Regex("holo_\\d{2}")) }
+            .sortedBy { it.name }
+            .mapNotNull { field -> runCatching { field.getInt(null) }.getOrNull() }
+            .ifEmpty { listOf(R.raw.avatar) }
+        var previewIndex = 0
+        fun playPreviewClip() {
+            video.setVideoURI(Uri.parse("android.resource://$packageName/${previewClips[previewIndex]}"))
+        }
         video.setOnPreparedListener { player ->
-            player.isLooping = true
+            player.isLooping = previewClips.size == 1
             player.setVolume(0f, 0f)
             video.start()
         }
-        video.setOnCompletionListener { video.start() }
+        video.setOnCompletionListener {
+            previewIndex = (previewIndex + 1) % previewClips.size
+            playPreviewClip()
+        }
+        playPreviewClip()
 
         findViewById<Button>(R.id.sendButton).setOnClickListener {
             val msg = input.text.toString().trim()
@@ -77,7 +88,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 show("Разреши показ поверх других приложений. Затем вернись сюда и нажми кнопку ещё раз.")
             } else {
                 startService(Intent(this, HoloOverlayService::class.java))
-                show("Голограмма запущена. Перетаскивай её за верхнюю панель, закрывай крестиком.")
+                show("Полноразмерный аватар запущен поверх приложений. Перетаскивай его пальцем.")
             }
         }
         handleWakeIntent(intent)
