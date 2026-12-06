@@ -119,17 +119,22 @@ class HoloOverlayService : Service() {
         val legacyWindowType = WindowManager.LayoutParams.TYPE_PHONE
         val windowType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else legacyWindowType
+        // Large portrait window: replace the tiny floating figure.
+        val screen = resources.displayMetrics
+        val avatarWidth = (screen.widthPixels * 0.72f).toInt()
+        val avatarHeight = (avatarWidth * 16f / 9f).toInt()
+            .coerceAtMost((screen.heightPixels * 0.72f).toInt())
         val lp = WindowManager.LayoutParams(
-            dp(168),
-            dp(252),
+            avatarWidth,
+            avatarHeight,
             windowType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = dp(12)
-            y = dp(140)
+            x = ((screen.widthPixels - avatarWidth) / 2).coerceAtLeast(0)
+            y = (screen.heightPixels * 0.12f).toInt().coerceAtLeast(0)
         }
         windowParams = lp
 
