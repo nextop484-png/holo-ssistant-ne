@@ -3,7 +3,6 @@ package com.example.holoassistant
 import android.app.Service
 import android.content.Context
 import android.graphics.PixelFormat
-import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -14,7 +13,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.FrameLayout
-import android.widget.VideoView
+import dev.mediacache.alphavideo.AlphaVideoView
 
 /**
  * Frameless roaming avatar overlay.
@@ -28,6 +27,7 @@ class HoloOverlayService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var panel: FrameLayout? = null
     private var windowParams: WindowManager.LayoutParams? = null
+    private var avatarView: AlphaVideoView? = null
     private var isDragging = false
     private var moveX = 1.25f
     private var moveY = 0.55f
@@ -68,13 +68,12 @@ class HoloOverlayService : Service() {
         showAvatar()
     }
 
-    private fun avatarPlaylist(): List<Int> {
-        val clips = R.raw::class.java.fields
-            .filter { it.name.matches(Regex("holo_\\d{2}")) }
-            .sortedBy { it.name }
-            .mapNotNull { field -> runCatching { field.getInt(null) }.getOrNull() }
-        return clips.ifEmpty { listOf(R.raw.avatar) }
-    }
+    private fun avatarPlaylist(): List<String> =
+        assets.list("holo/transparent")
+            ?.filter { it.matches(Regex("holo_\\d{2}\\.webm")) }
+            ?.sorted()
+            .orEmpty()
+
 
     private fun showAvatar() {
         val density = resources.displayMetrics.density
@@ -86,33 +85,39 @@ class HoloOverlayService : Service() {
             clipChildren = false
             clipToPadding = false
         }
-        val avatar = VideoView(this).apply {
+        val playlist = avatarPlaylist()
+        // Do not fall back to the old opaque/blue MP4. Until transparent
+        // WebM assets exist, stop rather than show the rejected hologram.
+        if (playlist.isEmpty()) {
+            stopSelf()
+            return
+        }
+        val avatar = AlphaVideoView(this).apply {
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            setOpaque(false)
+            setAutoPlay(true)
+            setLoop(false)
+            setMode("stream")
+            setStreamPrefetchAhead(8)
         }
         root.addView(avatar, FrameLayout.LayoutParams(-1, -1))
+        avatarView = avatar
 
-        val playlist = avatarPlaylist()
         var clipIndex = 0
         fun playClip() {
-            val resourceId = playlist[clipIndex]
-            avatar.setVideoURI(Uri.parse("android.resource://$packageName/$resourceId"))
+            avatar.setSource("asset://holo/transparent/${playlist[clipIndex]}")
         }
-        avatar.setOnPreparedListener { player ->
-            player.isLooping = playlist.size == 1
-            player.setVolume(0f, 0f)
-            avatar.start()
-        }
-        fun playNext() {
-            if (playlist.size > 1) {
+        avatar.setCallback(object : AlphaVideoView.PlayerCallback {
+            override fun onLoad(totalFrames: Int, width: Int, height: Int, decoder: String) {}
+            override fun onError(error: String, code: String?) {
+                android.util.Log.e("HoloOverlay", "Transparent clip failed: $error (${code ?: "no code"})")
+            }
+            override fun onEnd() {
                 clipIndex = (clipIndex + 1) % playlist.size
                 playClip()
             }
-        }
-        avatar.setOnCompletionListener { playNext() }
-        avatar.setOnErrorListener { _, _, _ ->
-            if (playlist.size > 1) playNext()
-            true
-        }
+            override fun onPreloadComplete(frames: Int, timeMs: Double) {}
+        })
         playClip()
 
         @Suppress("DEPRECATION")
@@ -184,6 +189,8 @@ class HoloOverlayService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        avatarView?.release()
+        avatarView = null
         panel?.let { try { wm.removeView(it) } catch (_: Exception) { } }
         panel = null
         windowParams = null
