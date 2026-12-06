@@ -31,4 +31,7 @@ android {
 dependencies {
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.18.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+    // Real alpha-channel playback for transparent avatar WebM overlays.
+    implementation("dev.mediacache:alpha-video:1.0.1")
+    implementation("dev.mediacache:alpha-video-vpx:1.0.1")
 }
