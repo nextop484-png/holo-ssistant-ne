@@ -24,9 +24,9 @@
 ## Сборка и артефакты
 Основной путь сборки — GitHub Actions workflow `.github/workflows/main.yml`. Workflow извлекает build-kit, накладывает отслеживаемые исходники из `app/src/main`, выполняет `assembleDebug` и публикует APK и source-kit.
 
-Последняя успешная сборка: [Actions #56](https://github.com/nextop484-png/holo-ssistant-ne/actions/runs/47660961686), ветка `feature/holo-roaming-avatar-0.6.7`, commit `32393bd8de2d42baed81fd99e21c5fde0fd015e4`.
-- APK artifact ID: `15992124428`; SHA-256 самого APK: `da672d89e4bef952f2ac71e734f5d8b8379668a54b938ce9b7e973f9b656b991`.
-- Source-kit artifact ID: `15993065074`.
+Последняя успешная сборка в основной ветке: [Actions #57](https://github.com/nextop484-png/holo-ssistant-ne/actions/runs/47661173625), commit `f924f52707675d1c2a650a84138244cb6f9d88e6`.
+- APK artifact ID: `15992601531`; SHA-256 APK: `da672d89e4bef952f2ac71e734f5d8b8379668a54b938ce9b7e973f9b656b991`.
+- Source-kit artifact ID: `15992224549`.
 - Артефакты доступны до 2026-12-20.
 
 Для локальной сборки нужен Android SDK, JDK 17 и Gradle 8.9. Build-kit содержит видеоаватар и базовые ресурсы; не удаляйте его без замены.
