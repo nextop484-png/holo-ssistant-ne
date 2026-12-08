@@ -142,7 +142,7 @@ def main():
                 if len(raw) != frame_bytes:
                     break
                 frame = np.frombuffer(raw, dtype=np.uint8).reshape((source_h, source_w, 3))
-                gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+                gray = cv2.resize(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), (320, 320 * source_h // source_w))
                 if previous_gray is not None:
                     flow = cv2.calcOpticalFlowFarneback(
                         previous_gray, gray, None, 0.5, 3, 15, 3, 5, 1.2, 0
@@ -155,7 +155,7 @@ def main():
                 fitted = fit_rgba(cutout)
                 encoder.stdin.write(fitted.tobytes())
                 if frame_count in sample_slots:
-                    samples.append(fitted.copy())
+                    samples.append(fitted.resize((180, 320), Image.Resampling.LANCZOS))
                 frame_count += 1
         finally:
             decoder.stdout.close()
