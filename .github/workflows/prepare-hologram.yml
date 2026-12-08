@@ -1,0 +1,44 @@
+name: Prepare 14 transparent hologram clips
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "source_videos/**"
+      - "tools/prepare_hologram.py"
+      - ".github/workflows/prepare-hologram.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      - name: Install processing dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "rembg[cpu]==2.0.67" opencv-python-headless Pillow
+      - name: Validate 14 source videos
+        run: |
+          count=$(find source_videos -maxdepth 1 -type f | grep -Eic '\.(mp4|mov|mkv|webm|avi|m4v)$' || true)
+          test "$count" -eq 14 || { echo "::error::Expected exactly 14 source videos, found $count"; exit 1; }
+      - name: Remove backgrounds and encode alpha WebM
+        run: python tools/prepare_hologram.py
+      - name: Upload processed transparent clips
+        uses: actions/upload-artifact@v4
+        with:
+          name: Holo-14-transparent-WebM
+          path: app/src/main/assets/holo/transparent/
+          if-no-files-found: error
+          retention-days: 14
