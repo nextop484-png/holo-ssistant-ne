@@ -4,7 +4,12 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - "source_videos/**"
+      - "source_videos/**/*.mp4"
+      - "source_videos/**/*.mov"
+      - "source_videos/**/*.mkv"
+      - "source_videos/**/*.webm"
+      - "source_videos/**/*.avi"
+      - "source_videos/**/*.m4v"
 
 permissions:
   contents: read
