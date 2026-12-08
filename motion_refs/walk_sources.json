@@ -1,0 +1,55 @@
+{
+  "purpose": "gait_motion_reference_only",
+  "character_identity_source": "14_original_project_videos",
+  "references": [
+    {
+      "file": "10930.mp4",
+      "fps": 25,
+      "frames": 200,
+      "duration_seconds": 8,
+      "resolution": "576x1280",
+      "role": "walking_kinematics_only"
+    },
+    {
+      "file": "11052.mp4",
+      "fps": 24,
+      "frames": 145,
+      "duration_seconds": 6.041667,
+      "resolution": "720x1280",
+      "role": "walking_kinematics_only"
+    }
+  ],
+  "transfer_targets": [
+    "shoulder",
+    "elbow",
+    "wrist",
+    "pelvis",
+    "knee",
+    "ankle"
+  ],
+  "preserve_from_original_14": [
+    "face",
+    "hair",
+    "body_identity",
+    "body_proportions",
+    "clothing",
+    "silhouette"
+  ],
+  "forbid_from_motion_references": [
+    "face",
+    "hair",
+    "body_identity",
+    "body_proportions",
+    "clothing",
+    "background",
+    "camera",
+    "audio"
+  ],
+  "status": {
+    "source_files_inspected": true,
+    "joint_keypoints_extracted": false,
+    "gait_cycle_retargeted": false,
+    "alpha_rendered": false,
+    "apk_built": false
+  }
+}

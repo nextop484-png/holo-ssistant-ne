@@ -1,0 +1,69 @@
+{
+  "purpose": "gait reference only",
+  "identity_source": "14 original Holo Assistant source videos",
+  "references": [
+    {
+      "file": "10930.mp4",
+      "fps": 25,
+      "frames": 200,
+      "duration_s": 8,
+      "resolution": "576x1280",
+      "flow_grid": "12x20",
+      "flow_frames": 199,
+      "mean_flow_per_second": [
+        0.3333,
+        0.1998,
+        0.2268,
+        0.3859,
+        0.806,
+        0.2769,
+        0.33,
+        0.2905
+      ]
+    },
+    {
+      "file": "11052.mp4",
+      "fps": 24,
+      "frames": 145,
+      "duration_s": 6.0417,
+      "resolution": "720x1280",
+      "flow_grid": "12x20",
+      "flow_frames": 144,
+      "mean_flow_per_second": [
+        0.7626,
+        0.6892,
+        0.7205,
+        0.8071,
+        0.8617,
+        1.0171
+      ]
+    }
+  ],
+  "preserve_from_original_14": [
+    "face",
+    "hair",
+    "body identity",
+    "body proportions",
+    "clothing",
+    "silhouette"
+  ],
+  "do_not_transfer_from_references": [
+    "face",
+    "hair",
+    "body identity",
+    "body proportions",
+    "clothing",
+    "background",
+    "camera",
+    "audio"
+  ],
+  "status": {
+    "videos_inspected": true,
+    "dense_optical_flow_extracted": true,
+    "pose_keypoints_extracted": false,
+    "gait_retargeting": false,
+    "alpha_render": false,
+    "apk": false
+  },
+  "note": "Dense optical flow is a coarse motion descriptor, not human joint keypoints and not a completed animation."
+}
