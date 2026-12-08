@@ -75,6 +75,16 @@ def make_contact_sheet(samples: list[tuple[str, list[Image.Image]]], target: Pat
     sheet.save(target, quality=88)
 
 
+def read_exact(stream, size: int) -> bytes:
+    chunks = bytearray()
+    while len(chunks) < size:
+        part = stream.read(size - len(chunks))
+        if not part:
+            break
+        chunks.extend(part)
+    return bytes(chunks)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", type=Path, default=Path("source_videos"))
@@ -128,7 +138,7 @@ def main():
 
         try:
             while True:
-                raw = decoder.stdout.read(frame_bytes)
+                raw = read_exact(decoder.stdout, frame_bytes)
                 if len(raw) != frame_bytes:
                     break
                 frame = np.frombuffer(raw, dtype=np.uint8).reshape((source_h, source_w, 3))
