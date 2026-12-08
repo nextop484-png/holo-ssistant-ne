@@ -90,7 +90,7 @@ def main():
     parser.add_argument("--input", type=Path, default=Path("source_videos"))
     parser.add_argument("--output", type=Path, default=Path("app/src/main/assets/holo/transparent"))
     parser.add_argument("--fps", type=float, default=24.0)
-    parser.add_argument("--max-seconds", type=float, default=45.0)
+    parser.add_argument("--max-seconds", type=float, default=0.0, help="0 keeps the full source duration")
     parser.add_argument("--model", default="isnet-general-use")
     args = parser.parse_args()
 
@@ -111,7 +111,7 @@ def main():
 
     for index, source in enumerate(videos, start=1):
         duration, source_fps, source_w, source_h = probe(source)
-        clip_duration = min(duration, args.max_seconds)
+        clip_duration = duration if args.max_seconds <= 0 else min(duration, args.max_seconds)
         output = args.output / f"holo_{index:02d}.webm"
         cmd = [
             "ffmpeg", "-y", "-v", "error", "-i", str(source),
