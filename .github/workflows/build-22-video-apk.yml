@@ -1,0 +1,120 @@
+name: Build Holo Assistant with 22 source videos
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "HoloAssistant_CI_Media_22videos.zip"
+      - ".github/workflows/build-22-video-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install video processing dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install --disable-pip-version-check --upgrade pip
+          python -m pip install "rembg[cpu]==2.0.67" opencv-python-headless Pillow numpy
+
+      - name: Extract and validate all 22 source videos
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP="HoloAssistant_CI_Media_22videos.zip"
+          test -s "$ZIP" || { echo "::error::Upload $ZIP to the repository root first"; exit 1; }
+          mkdir -p media_input
+          unzip -q "$ZIP" -d media_input
+          test "$(find media_input/ci_media_pack/source_media/original_heroine -maxdepth 1 -type f -name '*.mp4' | wc -l)" -eq 14
+          test "$(find media_input/ci_media_pack/source_media/walking_and_gesture_references -maxdepth 1 -type f -name '*.mp4' | wc -l)" -eq 8
+          mkdir -p source_videos motion_refs/videos
+          cp media_input/ci_media_pack/source_media/original_heroine/*.mp4 source_videos/
+          cp media_input/ci_media_pack/source_media/walking_and_gesture_references/*.mp4 motion_refs/videos/
+          echo "Validated 14 heroine clips + 8 gait/gesture references."
+
+      - name: Extract Android build kit
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP="HoloAssistant-Android-phone-build-kit.zip"
+          test -s "$ZIP"
+          mkdir -p extracted
+          unzip -q "$ZIP" -d extracted
+          PROJECT_DIR="$(dirname "$(find extracted -name settings.gradle.kts -print -quit)")"
+          test -n "$PROJECT_DIR"
+          test -f "$PROJECT_DIR/app/build.gradle.kts"
+          test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Overlay current Android source files
+        shell: bash
+        run: |
+          set -euo pipefail
+          base64 -d "$GITHUB_WORKSPACE/holo-debug.keystore.b64" > "$PROJECT_DIR/holo-debug.keystore"
+          sed -i 's/id("org.jetbrains.kotlin.android") version "2.0.21"/id("org.jetbrains.kotlin.android") version "2.4.0"/' "$PROJECT_DIR/build.gradle.kts"
+          cp app/build.gradle.kts "$PROJECT_DIR/app/build.gradle.kts"
+          rsync -a app/src/main/ "$PROJECT_DIR/app/src/main/"
+          find "$PROJECT_DIR/app/src/main" -type f -name "*.xml" -print0 | xargs -0 -r sed -i "s/android:hintTextColor=/android:textColorHint=/g"
+          perl -0pi -e 's/android \{\n/android {\n    compileOptions {\n        sourceCompatibility = JavaVersion.VERSION_17\n        targetCompatibility = JavaVersion.VERSION_17\n    }\n/' "$PROJECT_DIR/app/build.gradle.kts"
+          printf '%s\n' '' 'dependencies {' '    implementation("androidx.core:core-ktx:1.15.0")' '}' >> "$PROJECT_DIR/app/build.gradle.kts"
+
+      - name: Remove backgrounds from all 14 original heroine clips
+        run: |
+          python tools/prepare_hologram.py --input source_videos --output "$PROJECT_DIR/app/src/main/assets/holo/transparent" --fps 12 --model u2netp
+
+      - name: Verify transparent WebM output and preserve all references
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(find "$PROJECT_DIR/app/src/main/assets/holo/transparent" -maxdepth 1 -name 'holo_*.webm' | wc -l)" -eq 14
+          test -s "$PROJECT_DIR/app/src/main/assets/holo/transparent/manifest.json"
+          test "$(find motion_refs/videos -maxdepth 1 -type f -name '*.mp4' | wc -l)" -eq 8
+          echo "14 transparent heroine clips ready; 8 motion references retained separately."
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build debug APK
+        run: gradle -p "$PROJECT_DIR" --no-daemon clean assembleDebug
+
+      - name: Verify APK
+        run: test -s "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: HoloAssistant-22-video-debug-APK
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload transparent heroine clips and motion references
+        uses: actions/upload-artifact@v4
+        with:
+          name: HoloAssistant-22-video-processing-results
+          path: |
+            ${{ env.PROJECT_DIR }}/app/src/main/assets/holo/transparent/
+            motion_refs/videos/
+          if-no-files-found: error
+          retention-days: 14
