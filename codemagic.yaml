@@ -1,52 +1,51 @@
 workflows:
   holo-assistant-22-video:
     name: Holo Assistant — 22 source videos
-    instance_type: mac_mini_m2
+    instance_type: linux_x2
     max_build_duration: 120
     environment:
       vars:
-        MEDIA_ZIP: HoloAssistant_CI_Media_22videos.zip
-        BUILD_KIT_ZIP: HoloAssistant-Android-phone-build-kit.zip
+        PROJECT_ZIP: HoloAssistant-Android-phone-build-kit.zip
+      java: 17
     scripts:
-      - name: Validate required project and media archives
+      - name: Validate all 22 source videos and Android build kit
         script: |
           set -euo pipefail
-          test -s "$CM_BUILD_DIR/$MEDIA_ZIP" || { echo "Missing $MEDIA_ZIP in repository root. The 22 original source clips must be uploaded before this workflow can build the intended app."; exit 1; }
-          test -s "$CM_BUILD_DIR/$BUILD_KIT_ZIP"
+          test -s "$CM_BUILD_DIR/$PROJECT_ZIP"
+          mkdir -p "$CM_BUILD_DIR/source_videos" "$CM_BUILD_DIR/motion_refs/videos"
+          heroine=(10469 10470 10471 10472 10473 10474 10475 10476 10477 10478 10479 10480 10481 10482)
+          refs=(10910 10911 10912 10917 10918 10920 11052 11065)
+          for id in "${heroine[@]}"; do
+            test -s "$CM_BUILD_DIR/${id}.mp4" || { echo "Missing original heroine video ${id}.mp4"; exit 1; }
+            cp "$CM_BUILD_DIR/${id}.mp4" "$CM_BUILD_DIR/source_videos/"
+          done
+          for id in "${refs[@]}"; do
+            test -s "$CM_BUILD_DIR/${id}.mp4" || { echo "Missing motion reference video ${id}.mp4"; exit 1; }
+            cp "$CM_BUILD_DIR/${id}.mp4" "$CM_BUILD_DIR/motion_refs/videos/"
+          done
+          echo "Validated 14 heroine videos and 8 motion references."
       - name: Install video tools and Python dependencies
         script: |
           set -euo pipefail
-          brew list ffmpeg >/dev/null 2>&1 || brew install ffmpeg
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg unzip rsync
           python3 -m venv "$CM_BUILD_DIR/.venv"
           source "$CM_BUILD_DIR/.venv/bin/activate"
           python -m pip install --upgrade pip
           python -m pip install "rembg[cpu]==2.0.67" opencv-python-headless Pillow numpy
-      - name: Extract and validate 22 source videos
-        script: |
-          set -euo pipefail
-          mkdir -p "$CM_BUILD_DIR/media_input"
-          unzip -q "$CM_BUILD_DIR/$MEDIA_ZIP" -d "$CM_BUILD_DIR/media_input"
-          test "$(find "$CM_BUILD_DIR/media_input/ci_media_pack/source_media/original_heroine" -maxdepth 1 -type f -name '*.mp4' | wc -l | tr -d ' ')" -eq 14
-          test "$(find "$CM_BUILD_DIR/media_input/ci_media_pack/source_media/walking_and_gesture_references" -maxdepth 1 -type f -name '*.mp4' | wc -l | tr -d ' ')" -eq 8
-          mkdir -p "$CM_BUILD_DIR/source_videos" "$CM_BUILD_DIR/motion_refs/videos"
-          cp "$CM_BUILD_DIR"/media_input/ci_media_pack/source_media/original_heroine/*.mp4 "$CM_BUILD_DIR/source_videos/"
-          cp "$CM_BUILD_DIR"/media_input/ci_media_pack/source_media/walking_and_gesture_references/*.mp4 "$CM_BUILD_DIR/motion_refs/videos/"
       - name: Extract Android build kit and overlay app sources
         script: |
           set -euo pipefail
           mkdir -p "$CM_BUILD_DIR/extracted"
-          unzip -q "$CM_BUILD_DIR/$BUILD_KIT_ZIP" -d "$CM_BUILD_DIR/extracted"
+          unzip -q "$CM_BUILD_DIR/$PROJECT_ZIP" -d "$CM_BUILD_DIR/extracted"
           PROJECT_DIR="$(dirname "$(find "$CM_BUILD_DIR/extracted" -name settings.gradle.kts -print -quit)")"
           test -n "$PROJECT_DIR"
           test -f "$PROJECT_DIR/app/build.gradle.kts"
           printf '%s' "$PROJECT_DIR" > "$CM_BUILD_DIR/.project_dir"
-          cp "$CM_BUILD_DIR/holo-debug.keystore.b64" "$CM_BUILD_DIR/.keystore.b64"
-          base64 -D -i "$CM_BUILD_DIR/.keystore.b64" -o "$PROJECT_DIR/holo-debug.keystore"
-          sed -i '' 's/id("org.jetbrains.kotlin.android") version "2.0.21"/id("org.jetbrains.kotlin.android") version "2.4.0"/' "$PROJECT_DIR/build.gradle.kts" || true
+          base64 -d "$CM_BUILD_DIR/holo-debug.keystore.b64" > "$PROJECT_DIR/holo-debug.keystore"
           cp "$CM_BUILD_DIR/app/build.gradle.kts" "$PROJECT_DIR/app/build.gradle.kts"
           rsync -a "$CM_BUILD_DIR/app/src/main/" "$PROJECT_DIR/app/src/main/"
-          find "$PROJECT_DIR/app/src/main" -type f -name "*.xml" -print0 | xargs -0 -r sed -i '' 's/android:hintTextColor=/android:textColorHint=/g'
-          printf '\ndependencies { implementation("androidx.core:core-ktx:1.15.0") }\n' >> "$PROJECT_DIR/app/build.gradle.kts"
+          find "$PROJECT_DIR/app/src/main" -type f -name "*.xml" -print0 | xargs -0 -r sed -i 's/android:hintTextColor=/android:textColorHint=/g'
       - name: Analyze gait reference clips
         script: |
           set -euo pipefail
@@ -60,15 +59,15 @@ workflows:
           cd "$CM_BUILD_DIR"
           PROJECT_DIR="$(cat .project_dir)"
           python tools/prepare_hologram.py --input source_videos --output "$PROJECT_DIR/app/src/main/assets/holo/transparent" --fps 12 --model u2netp
-          test "$(find "$PROJECT_DIR/app/src/main/assets/holo/transparent" -maxdepth 1 -name 'holo_*.webm' | wc -l | tr -d ' ')" -eq 14
+          test "$(find "$PROJECT_DIR/app/src/main/assets/holo/transparent" -maxdepth 1 -name 'holo_*.webm' | wc -l)" -eq 14
       - name: Build debug APK
         script: |
           set -euo pipefail
           PROJECT_DIR="$(cat "$CM_BUILD_DIR/.project_dir")"
-          curl -L --fail https://services.gradle.org/distributions/gradle-8.9-bin.zip -o /tmp/gradle-8.9.zip
-          unzip -q /tmp/gradle-8.9.zip -d /tmp
           echo "sdk.dir=$ANDROID_SDK_ROOT" > "$PROJECT_DIR/local.properties"
-          /tmp/gradle-8.9/bin/gradle -p "$PROJECT_DIR" --no-daemon clean assembleDebug
+          cd "$PROJECT_DIR"
+          chmod +x ./gradlew
+          ./gradlew --no-daemon clean assembleDebug
     artifacts:
       - extracted/**/app/build/outputs/apk/debug/*.apk
       - '**/app/build/outputs/apk/debug/*.apk'
