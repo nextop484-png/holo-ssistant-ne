@@ -4,7 +4,8 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - "HoloAssistant_CI_Media_22videos.zip"
+      - "*.mp4"
+      - ".github/workflows/build-22-video-apk.yml"
 
 permissions:
   contents: read
@@ -39,15 +40,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP="HoloAssistant_CI_Media_22videos.zip"
-          test -s "$ZIP" || { echo "::error::Upload $ZIP to the repository root first"; exit 1; }
-          mkdir -p media_input
-          unzip -q "$ZIP" -d media_input
-          test "$(find media_input/ci_media_pack/source_media/original_heroine -maxdepth 1 -type f -name '*.mp4' | wc -l)" -eq 14
-          test "$(find media_input/ci_media_pack/source_media/walking_and_gesture_references -maxdepth 1 -type f -name '*.mp4' | wc -l)" -eq 8
           mkdir -p source_videos motion_refs/videos
-          cp media_input/ci_media_pack/source_media/original_heroine/*.mp4 source_videos/
-          cp media_input/ci_media_pack/source_media/walking_and_gesture_references/*.mp4 motion_refs/videos/
+          heroine=(10469 10470 10471 10472 10473 10474 10475 10476 10477 10478 10479 10480 10481 10482)
+          refs=(10910 10911 10912 10917 10918 10920 11052 11065)
+          for id in "${heroine[@]}"; do
+            test -s "${id}.mp4" || { echo "::error::Missing original heroine video ${id}.mp4"; exit 1; }
+            cp "${id}.mp4" source_videos/
+          done
+          for id in "${refs[@]}"; do
+            test -s "${id}.mp4" || { echo "::error::Missing motion reference video ${id}.mp4"; exit 1; }
+            cp "${id}.mp4" motion_refs/videos/
+          done
           echo "Validated 14 heroine clips + 8 gait/gesture references."
 
       - name: Extract Android build kit
