@@ -64,8 +64,11 @@ workflows:
           PROJECT_DIR="$(cat "$CM_BUILD_DIR/.project_dir")"
           echo "sdk.dir=$ANDROID_SDK_ROOT" > "$PROJECT_DIR/local.properties"
           cd "$PROJECT_DIR"
-          chmod +x ./gradlew
-          ./gradlew --no-daemon clean assembleDebug
+          if ! command -v gradle >/dev/null 2>&1; then
+            brew install gradle
+          fi
+          gradle --version
+          gradle --no-daemon clean assembleDebug
     artifacts:
       - extracted/**/app/build/outputs/apk/debug/*.apk
       - '**/app/build/outputs/apk/debug/*.apk'
