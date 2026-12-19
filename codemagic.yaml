@@ -1,7 +1,7 @@
 workflows:
   holo-assistant-22-video:
     name: Holo Assistant — 22 source videos
-    instance_type: linux_x2
+    instance_type: mac_mini_m2
     max_build_duration: 120
     environment:
       vars:
@@ -27,8 +27,7 @@ workflows:
       - name: Install video tools and Python dependencies
         script: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg unzip rsync
+          brew list ffmpeg >/dev/null 2>&1 || brew install ffmpeg
           python3 -m venv "$CM_BUILD_DIR/.venv"
           source "$CM_BUILD_DIR/.venv/bin/activate"
           python -m pip install --upgrade pip
@@ -42,10 +41,9 @@ workflows:
           test -n "$PROJECT_DIR"
           test -f "$PROJECT_DIR/app/build.gradle.kts"
           printf '%s' "$PROJECT_DIR" > "$CM_BUILD_DIR/.project_dir"
-          base64 -d "$CM_BUILD_DIR/holo-debug.keystore.b64" > "$PROJECT_DIR/holo-debug.keystore"
+          base64 -D -i "$CM_BUILD_DIR/holo-debug.keystore.b64" -o "$PROJECT_DIR/holo-debug.keystore"
           cp "$CM_BUILD_DIR/app/build.gradle.kts" "$PROJECT_DIR/app/build.gradle.kts"
           rsync -a "$CM_BUILD_DIR/app/src/main/" "$PROJECT_DIR/app/src/main/"
-          find "$PROJECT_DIR/app/src/main" -type f -name "*.xml" -print0 | xargs -0 -r sed -i 's/android:hintTextColor=/android:textColorHint=/g'
       - name: Analyze gait reference clips
         script: |
           set -euo pipefail
@@ -59,7 +57,7 @@ workflows:
           cd "$CM_BUILD_DIR"
           PROJECT_DIR="$(cat .project_dir)"
           python tools/prepare_hologram.py --input source_videos --output "$PROJECT_DIR/app/src/main/assets/holo/transparent" --fps 12 --model u2netp
-          test "$(find "$PROJECT_DIR/app/src/main/assets/holo/transparent" -maxdepth 1 -name 'holo_*.webm' | wc -l)" -eq 14
+          test "$(find "$PROJECT_DIR/app/src/main/assets/holo/transparent" -maxdepth 1 -name 'holo_*.webm' | wc -l | tr -d ' ')" -eq 14
       - name: Build debug APK
         script: |
           set -euo pipefail
