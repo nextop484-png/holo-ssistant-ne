@@ -5,7 +5,6 @@ on:
   push:
     paths:
       - "HoloAssistant_CI_Media_22videos.zip"
-      - ".github/workflows/build-22-video-apk.yml"
 
 permissions:
   contents: read
