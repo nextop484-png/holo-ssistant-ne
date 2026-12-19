@@ -77,6 +77,9 @@ jobs:
           perl -0pi -e 's/android \{\n/android {\n    compileOptions {\n        sourceCompatibility = JavaVersion.VERSION_17\n        targetCompatibility = JavaVersion.VERSION_17\n    }\n/' "$PROJECT_DIR/app/build.gradle.kts"
           printf '%s\n' '' 'dependencies {' '    implementation("androidx.core:core-ktx:1.15.0")' '}' >> "$PROJECT_DIR/app/build.gradle.kts"
 
+      - name: Analyze all 8 gait and gesture reference clips
+        run: python tools/analyze_gait_reference_folder.py
+
       - name: Remove backgrounds from all 14 original heroine clips
         run: |
           python tools/prepare_hologram.py --input source_videos --output "$PROJECT_DIR/app/src/main/assets/holo/transparent" --fps 12 --model u2netp
@@ -116,5 +119,6 @@ jobs:
           path: |
             ${{ env.PROJECT_DIR }}/app/src/main/assets/holo/transparent/
             motion_refs/videos/
+            motion_refs/analysis/
           if-no-files-found: error
           retention-days: 14
